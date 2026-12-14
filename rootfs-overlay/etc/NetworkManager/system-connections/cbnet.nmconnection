@@ -1,0 +1,13 @@
+[connection]
+id=cbnet
+uuid=1ac95958-7642-4c41-9603-516af0fae3d9
+type=gsm
+interface-name=qrtr0
+[gsm]
+apn=cbnet
+[ipv4]
+method=auto
+[ipv6]
+addr-gen-mode=default
+method=auto
+[proxy]

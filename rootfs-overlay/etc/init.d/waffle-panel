@@ -1,0 +1,52 @@
+#!/sbin/openrc-run
+description="Waffle panel blank/unblank workaround and backlight"
+
+depend() {
+	need localmount
+	after waffle-early
+}
+
+panel_worker() {
+	i=0
+	while [ "$i" -lt 120 ]; do
+		[ -e /sys/class/graphics/fb0 ] && break
+		/bin/busybox sleep 1
+		i=$((i + 1))
+	done
+	if [ ! -e /sys/class/graphics/fb0 ]; then
+		echo "$(cat /proc/uptime 2>/dev/null) no fb0" >> /var/log/waffle-panel.log
+		return
+	fi
+
+	# First command-mode enable can miss ctl_start; a blank/unblank cycle
+	# reruns disable/enable and lights the panel up.
+	/bin/busybox sleep 2
+	echo 1 > /sys/class/graphics/fb0/blank 2>/dev/null
+	/bin/busybox sleep 1
+	echo 0 > /sys/class/graphics/fb0/blank 2>/dev/null
+	for b in /sys/class/backlight/*; do
+		mx=$(cat "$b/max_brightness" 2>/dev/null)
+		if [ -n "$mx" ] && [ "$mx" -gt 2000 ]; then
+			echo 2000 > "$b/brightness" 2>/dev/null
+		else
+			echo "$mx" > "$b/brightness" 2>/dev/null
+		fi
+	done
+	echo "$(cat /proc/uptime 2>/dev/null) display" >> /var/log/waffle-panel.log
+}
+
+start() {
+	ebegin "Starting panel workaround"
+	( panel_worker ) </dev/null >>/var/log/waffle-panel.log 2>&1 &
+	echo $! > /run/waffle-panel.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping panel workaround"
+	if [ -f /run/waffle-panel.pid ]; then
+		kill "$(cat /run/waffle-panel.pid)" 2>/dev/null
+		rm -f /run/waffle-panel.pid
+	fi
+	eend 0
+}

@@ -1,0 +1,23 @@
+# Local build outputs, images, downloads and legacy experiments (not versioned)
+/artifacts/
+
+# Generated ESP payloads (local copies for make-esp testing)
+/esp-waffle/Image
+/esp-waffle/initramfs.cpio.gz
+/esp-waffle/waffle.dtb
+
+# Extracted initramfs rootfs: only the custom init and notes are tracked
+/initramfs/*
+!/initramfs/init
+!/initramfs/README.md
+
+# Generic generated files
+*.img
+*.cpio.gz
+*.log
+*.o
+*.ko
+*.ko.zst
+__pycache__/
+*.pyc
+.DS_Store

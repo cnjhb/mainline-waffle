@@ -1,0 +1,172 @@
+#!/bin/sh
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm /tmp /mnt
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs tmpfs /tmp 2>/dev/null
+mkdir -p /sys/kernel/config
+mount -t configfs configfs /sys/kernel/config 2>/dev/null
+echo "waffle: init start $(cat /proc/uptime)" > /dev/kmsg 2>/dev/null
+
+# ---------------------------------------------------------------------------
+# USB ACM console first.
+# ---------------------------------------------------------------------------
+G=/sys/kernel/config/usb_gadget/g1
+mkdir -p "$G"
+echo 0x1d6b > "$G/idVendor"
+echo 0x0104 > "$G/idProduct"
+mkdir -p "$G/strings/0x409"
+echo 0123456789 > "$G/strings/0x409/serialnumber"
+echo OnePlus > "$G/strings/0x409/manufacturer"
+echo waffle-mainline > "$G/strings/0x409/product"
+mkdir -p "$G/configs/c.1/strings/0x409"
+echo ACM > "$G/configs/c.1/strings/0x409/configuration"
+mkdir -p "$G/functions/acm.usb0"
+ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0" 2>/dev/null
+
+# USB network (NCM): host sees usb0, phone is 10.0.0.2, laptop 10.0.0.1.
+mkdir -p "$G/functions/ncm.usb0"
+echo 6a:1e:2b:3c:4d:5e > "$G/functions/ncm.usb0/host_addr" 2>/dev/null
+echo 6a:1e:2b:3c:4d:5f > "$G/functions/ncm.usb0/dev_addr" 2>/dev/null
+ln -sf "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0" 2>/dev/null
+
+UDC=""
+i=0
+while [ $i -lt 90 ]; do
+    UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
+    [ -n "$UDC" ] && break
+    /bin/busybox sleep 1
+    i=$((i+1))
+done
+if [ -n "$UDC" ]; then
+    echo "$UDC" > "$G/UDC"
+    echo "waffle: gadget bound to $UDC after ${i}s" > /dev/kmsg 2>/dev/null
+else
+    echo "waffle: no UDC after 90s, rebooting in 5s" > /dev/kmsg 2>/dev/null
+    /bin/busybox sleep 5
+    reboot -f
+fi
+/bin/busybox sleep 2
+
+# Bring up the USB network interface.
+NET=""
+i=0
+while [ $i -lt 60 ]; do
+    for n in usb0 usb1 usb2 usb3 ncm0; do
+        if [ -e "/sys/class/net/$n" ]; then NET="$n"; break; fi
+    done
+    [ -n "$NET" ] && break
+    /bin/busybox sleep 0.5
+    i=$((i+1))
+done
+if [ -n "$NET" ]; then
+    ip link set "$NET" up 2>/dev/null
+    ip addr add 10.0.0.2/24 dev "$NET" 2>/dev/null
+    echo "waffle: $NET up" > /dev/kmsg 2>/dev/null
+else
+    echo "waffle: no usb netdev found" > /dev/kmsg 2>/dev/null
+fi
+
+# ---------------------------------------------------------------------------
+# Network command channel: poll the host for a script, run it, send output
+# back over TCP.  This avoids the fragile interactive serial console.
+# ---------------------------------------------------------------------------
+LASTSEQ=""
+(
+  while true; do
+    SEQ=$(wget -q -O - http://10.0.0.1:8000/seq 2>/dev/null)
+    if [ -n "$SEQ" ] && [ "$SEQ" != "$LASTSEQ" ]; then
+      LASTSEQ="$SEQ"
+      if wget -q -O /tmp/cmd.sh http://10.0.0.1:8000/cmd.sh 2>/dev/null; then
+        sh /tmp/cmd.sh > /tmp/cmd.out 2>&1
+        nc -w 2 10.0.0.1 9999 < /tmp/cmd.out 2>/dev/null
+      fi
+    fi
+    /bin/busybox sleep 2
+  done
+) &
+
+# Persistent rootfs: no network needed - just mount the local f2fs partition.
+if ! grep -q waffledebug /proc/cmdline; then
+    i=0
+    while [ $i -lt 60 ]; do
+        [ -b /dev/sde21 ] && break
+        /bin/busybox sleep 1; i=$((i+1))
+    done
+    echo "waffle: persist wait ${i}s, dev=$([ -b /dev/sde21 ] && echo yes || echo no)" > /dev/kmsg 2>/dev/null
+    mkdir -p /newroot
+    if mount -t f2fs -o compress_algorithm=lz4,compress_chksum,atgc,gc_merge,lazytime /dev/sde21 /newroot 2>/dev/null; then
+        mount -t proc proc /newroot/proc 2>/dev/null
+        mount -t sysfs sysfs /newroot/sys 2>/dev/null
+        mount --move /dev /newroot/dev 2>/dev/null
+        echo "waffle: switching to persistent rootfs (standard init)" > /dev/kmsg 2>/dev/null
+        exec switch_root /newroot /sbin/init
+    fi
+    echo "waffle: persist mount failed" > /dev/kmsg 2>/dev/null
+fi
+
+# Rootfs mode: the host can ask us to switch into a downloaded userspace.
+MODE=$(wget -q -O - http://10.0.0.1:8000/mode 2>/dev/null)
+if [ "$MODE" = "rootfs" ]; then
+    echo "waffle: rootfs mode, downloading alpine" > /dev/kmsg 2>/dev/null
+    mkdir -p /newroot
+    mount -t tmpfs -o size=6G tmpfs /newroot 2>/dev/null
+    wget -O /tmp/rootfs.tar.gz http://10.0.0.1:8000/rootfs.tar.gz 2>/dev/null
+    tar -xzf /tmp/rootfs.tar.gz -C /newroot 2>/dev/null || gzip -dc /tmp/rootfs.tar.gz | tar -xf - -C /newroot
+    mount -t proc proc /newroot/proc 2>/dev/null
+    mount -t sysfs sysfs /newroot/sys 2>/dev/null
+    mount --move /dev /newroot/dev 2>/dev/null
+    echo "waffle: switching to alpine rootfs" > /dev/kmsg 2>/dev/null
+    exec switch_root /newroot /init
+fi
+
+# Display bring-up: the first DPU command-mode enable can miss its ctl_start
+# IRQ; a blank/unblank cycle re-runs panel disable/enable and lights it up.
+(
+  i=0
+  while [ $i -lt 120 ]; do
+    [ -e /sys/class/graphics/fb0 ] && break
+    /bin/busybox sleep 1; i=$((i+1))
+  done
+  if [ -e /sys/class/graphics/fb0 ]; then
+    /bin/busybox sleep 2
+    echo 1 > /sys/class/graphics/fb0/blank 2>/dev/null
+    /bin/busybox sleep 1
+    echo 0 > /sys/class/graphics/fb0/blank 2>/dev/null
+    for bl in /sys/class/backlight/*; do
+      cat "$bl/max_brightness" > "$bl/brightness" 2>/dev/null
+    done
+    echo "waffle: display kicked" > /dev/kmsg 2>/dev/null
+  fi
+) &
+
+# 15 分钟后自动重启回 Android（防止卡死）
+(/bin/busybox sleep 900; reboot -f) &
+
+# Small diagnostic banner; keep it short so a missing reader cannot block us.
+if [ -c /dev/ttyGS0 ]; then
+  stty -F /dev/ttyGS0 115200 2>/dev/null
+  {
+    echo "=== waffle 7.3.8 initramfs ==="
+    echo "uptime: $(cat /proc/uptime)"
+    echo "udc: $(ls /sys/class/udc 2>/dev/null)"
+    mount -t debugfs none /sys/kernel/debug 2>/dev/null
+    echo "--- deferred ---"
+    cat /sys/kernel/debug/devices_deferred 2>/dev/null
+    echo "--- cpufreq ---"
+    cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null
+    echo "--- dmesg tail 120 ---"
+    dmesg | tail -n 120
+    echo "--- end banner ---"
+  } > /dev/ttyGS0 2>&1
+fi
+
+# Never let PID1 die: closing the host side raises SIGHUP on the tty, so the
+# shell exits; respawn it instead of panicking the kernel.
+trap '' HUP
+while true; do
+    sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1
+    /bin/busybox sleep 1
+done

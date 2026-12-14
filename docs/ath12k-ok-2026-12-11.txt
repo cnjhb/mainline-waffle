@@ -1,0 +1,67 @@
+[    8.643654][  T297] ath12k_wifi7_pci 0000:01:00.0: BAR 0 [mem 0x60400000-0x605fffff 64bit]: assigned
+[    8.645660][  T297] ath12k_wifi7_pci 0000:01:00.0: enabling device (0000 -> 0002)
+[    8.646863][  T297] ath12k_wifi7_pci 0000:01:00.0: Wi-Fi 7 Hardware name: wcn7850 hw2.0
+[    8.649373][  T297] ath12k_wifi7_pci 0000:01:00.0: MSI vectors: 16
+[    8.709660][  T297] mhi mhi0: Requested to power ON
+[    8.709675][  T297] mhi mhi0: Power on setup success
+[    8.834649][  T290] mhi mhi0: Wait for device to enter SBL or Mission mode
+[    9.245468][   T67] ath12k_wifi7_pci 0000:01:00.0: chip_id 0x2 chip_family 0x4 board_id 0xff soc_id 0x40170200
+[    9.247854][   T67] ath12k_wifi7_pci 0000:01:00.0: fw_version 0x1103006c fw_build_timestamp 2026-03-06 09:10 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HMT.1.1.c7-00108-QCAHMTSWPL_V1.0_V2.0_SILICONZ_UPSTREAM-3
+DEVICE         TYPE      STATE                   CONNECTION 
+wlan0          wifi      connected               CMCC-503   
+qrtr0          gsm       connected               cbnet      
+lo             loopback  connected (externally)  lo         
+p2p-dev-wlan0  wifi-p2p  disconnected            --         
+dummy0         dummy     unmanaged               --         
+erspan0        erspan    unmanaged               --         
+usb0           ethernet  unmanaged               --         
+ifb0           ifb       unmanaged               --         
+ifb1           ifb       unmanaged               --         
+gre0           iptunnel  unmanaged               --         
+gretap0        iptunnel  unmanaged               --         
+ip6_vti0       iptunnel  unmanaged               --         
+ip6gre0        iptunnel  unmanaged               --         
+ip6tnl0        iptunnel  unmanaged               --         
+ip_vti0        iptunnel  unmanaged               --         
+sit0           iptunnel  unmanaged               --         
+tunl0          iptunnel  unmanaged               --         
+qmapmux0.0     rmnet     unmanaged               --         
+17: qmapmux0.0@rmnet_ipa0: <UP,LOWER_UP> mtu 1496 qdisc pfifo_fast state UNKNOWN group default qlen 1000
+    inet 10.2.174.138/30 brd 10.2.174.139 scope global noprefixroute qmapmux0.0
+       valid_lft forever preferred_lft forever
+default via 192.168.1.1 dev wlan0 proto dhcp src 192.168.1.21 metric 600 
+default via 10.2.174.137 dev qmapmux0.0 proto static metric 700 
+default via 10.0.0.1 dev usb0 metric 1000 
+10.0.0.0/24 dev usb0 proto kernel scope link src 10.0.0.2 
+10.2.174.136/30 dev qmapmux0.0 proto kernel scope link src 10.2.174.138 metric 700 
+192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.21 metric 600 
+  -----------------------------------------------
+  General  |                                path: /org/freedesktop/ModemManager1/Modem/0
+           |                           device id: 8d4f57937f87386968c77b36d34e0cc694d645af
+  -----------------------------------------------
+  Hardware |                        manufacturer: QUALCOMM INCORPORATED
+           |                               model: 0
+           |                   firmware revision: Q_V1_P14
+           |                        h/w revision: 20000
+           |                           supported: gsm-umts, lte, 5gnr
+           |                                      cdma-evdo, lte, 5gnr
+           |                                      lte, 5gnr
+           |                                      cdma-evdo, gsm-umts, lte, 5gnr
+           |                             current: gsm-umts, lte, 5gnr
+           |                        equipment id: 80A3A8FC
+  -----------------------------------------------
+  System   |                              device: qcom-soc
+           |                             drivers: qrtr, ipa
+           |                              plugin: qcom-soc
+           |                        primary port: qrtr0
+           |                               ports: qrtr0 (qmi), rmnet_ipa0 (net)
+  -----------------------------------------------
+  Status   |                                lock: sim-pin2
+           |                      unlock retries: sim-pin (3), sim-puk (10), sim-pin2 (3), sim-puk2 (10)
+           |                               state: [32mconnected[0m
+           |                         power state: on
+           |                         access tech: lte, 5gnr
+           |                      signal quality: 100% (recent)
+  -----------------------------------------------
+  Modes    |                           supported: allowed: 2g; preferred: none
+           |                                      allowed: 3g; preferred: none

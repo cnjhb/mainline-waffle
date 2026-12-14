@@ -1,0 +1,37 @@
+#!/sbin/openrc-run
+description="Phosh session on the DRM panel"
+
+depend() {
+	need localmount dbus seatd
+	after networkmanager upowerd polkit waffle-bt waffle-early
+}
+
+start_pre() {
+	grep -q ' /dev/shm ' /proc/mounts 2>/dev/null || \
+		mount -t tmpfs -o mode=1777 tmpfs /dev/shm 2>/dev/null
+	chmod 666 /dev/dri/card* /dev/dri/renderD* 2>/dev/null
+	chgrp input /dev/input/event* 2>/dev/null
+	chmod 660 /dev/input/event* 2>/dev/null
+	mkdir -p /run/user/1000
+	chown 1000:1000 /run/user/1000 2>/dev/null
+	chmod 700 /run/user/1000
+	return 0
+}
+
+start() {
+	ebegin "Starting Phosh session"
+	(
+		exec su -s /bin/sh user -c 'export XDG_RUNTIME_DIR=/run/user/1000 LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock WLR_BACKENDS=drm,libinput PULSE_SERVER=unix:/run/user/1000/pulse/native; exec phosh-session'
+	) </dev/null >>/var/log/phosh.log 2>&1 &
+	echo $! > /run/waffle-phosh.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping Phosh session"
+	if [ -f /run/waffle-phosh.pid ]; then
+		kill "$(cat /run/waffle-phosh.pid)" 2>/dev/null
+		rm -f /run/waffle-phosh.pid
+	fi
+	eend 0
+}

@@ -1,0 +1,51 @@
+#!/sbin/openrc-run
+description="Waffle early hardware setup (ADSP, WiFi power, IPA modules, dbus helper)"
+
+depend() {
+	need localmount
+	after udev-settle bootmisc
+	before waffle-panel waffle-usb waffle-bt waffle-audio waffle-modem networkmanager
+}
+
+start() {
+	ebegin "Waffle early hardware setup"
+
+	# dbus-daemon-launch-helper must be setuid root and in messagebus; chgrp
+	# clears S_ISUID, so restore the mode afterwards.
+	if [ -e /usr/libexec/dbus-daemon-launch-helper ]; then
+		chgrp messagebus /usr/libexec/dbus-daemon-launch-helper 2>/dev/null
+		chmod 4750 /usr/libexec/dbus-daemon-launch-helper 2>/dev/null
+	fi
+
+	# ADSP firmware lives on the rootfs; start it as early as possible
+	# (q6apm probes around 12 s and needs AudioReach APM ready).
+	if [ -e /usr/lib/firmware/qcom/sm8650/adsp_dtb.mdt ]; then
+		for d in /sys/class/remoteproc/remoteproc*; do
+			[ "$(cat "$d/name" 2>/dev/null)" = "adsp" ] && \
+				echo start > "$d/state" 2>/dev/null
+		done
+	fi
+
+	# WCN7850 PCIe link has been seen to drop on scan with ASPM enabled.
+	[ -e /sys/module/pcie_aspm/parameters/policy ] && \
+		echo performance > /sys/module/pcie_aspm/parameters/policy
+
+	# Bring the PCIe power sequencer up so the WiFi PCIe device probes.
+	modprobe pci-pwrctrl-pwrseq 2>/dev/null
+
+	# IPA/rmnet must be loaded before rmtfs starts MPSS.
+	modprobe ipa 2>/dev/null
+	modprobe rmnet 2>/dev/null
+
+	# /run may be persistent on this rootfs; clean stale daemon state
+	# before the services that use it start.
+	rm -f /run/dbus/dbus.pid /run/dbus/system_bus_socket
+	rm -f /run/seatd.sock /run/seatd.pid
+	mkdir -p /run/user/1000
+	chown 1000:1000 /run/user/1000 2>/dev/null
+	chmod 700 /run/user/1000
+	rm -rf /run/user/1000/pulse /run/user/1000/pipewire-0 \
+		/run/user/1000/pipewire-0.lock 2>/dev/null
+
+	eend 0
+}

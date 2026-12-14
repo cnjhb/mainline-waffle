@@ -1,0 +1,36 @@
+#!/sbin/openrc-run
+description="Watchdog for udevd (restarts it and re-emits net events)"
+
+depend() {
+	need localmount udev
+	after udev-trigger udev-settle waffle-early
+}
+
+udev_watchdog() {
+	while true; do
+		if ! pgrep -x udevd >/dev/null 2>&1; then
+			echo "$(cat /proc/uptime 2>/dev/null) restart" \
+				>> /var/log/udev-restarts
+			/sbin/udevd --daemon 2>/dev/null
+			/bin/busybox sleep 1
+			udevadm trigger --subsystem-match=net 2>/dev/null
+		fi
+		/bin/busybox sleep 3
+	done
+}
+
+start() {
+	ebegin "Starting udevd watchdog"
+	( udev_watchdog ) </dev/null >/dev/null 2>&1 &
+	echo $! > /run/waffle-udev-watchdog.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping udevd watchdog"
+	if [ -f /run/waffle-udev-watchdog.pid ]; then
+		kill "$(cat /run/waffle-udev-watchdog.pid)" 2>/dev/null
+		rm -f /run/waffle-udev-watchdog.pid
+	fi
+	eend 0
+}

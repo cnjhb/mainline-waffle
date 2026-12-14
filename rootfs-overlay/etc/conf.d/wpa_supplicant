@@ -1,0 +1,3 @@
+# Run in D-Bus mode so NetworkManager can use the fi.w1.wpa_supplicant1
+# interface without relying on D-Bus activation (which failed with EACCES).
+wpa_supplicant_args="-u"

@@ -1,0 +1,76 @@
+#!/sbin/openrc-run
+description="Waffle USB gadget (ACM + NCM), usb0 network and telnetd"
+
+depend() {
+	need localmount
+	after udev-settle waffle-early
+	before networkmanager
+}
+
+start() {
+	ebegin "Starting USB gadget"
+	LOG=/var/log/waffle-usb.log
+	: >> "$LOG"
+
+	grep -q ' /sys/kernel/config ' /proc/mounts 2>/dev/null || \
+		mount -t configfs configfs /sys/kernel/config 2>/dev/null
+
+	# USB gadget: ACM console + NCM network (host 10.0.0.1, phone 10.0.0.2).
+	G=/sys/kernel/config/usb_gadget/g1
+	mkdir -p "$G"
+	echo 0x1d6b > "$G/idVendor"
+	echo 0x0104 > "$G/idProduct"
+	mkdir -p "$G/strings/0x409"
+	echo 0123456789 > "$G/strings/0x409/serialnumber"
+	echo OnePlus > "$G/strings/0x409/manufacturer"
+	echo waffle-mainline > "$G/strings/0x409/product"
+	mkdir -p "$G/configs/c.1/strings/0x409"
+	echo ACM > "$G/configs/c.1/strings/0x409/configuration"
+	mkdir -p "$G/functions/acm.usb0"
+	ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0" 2>/dev/null
+	mkdir -p "$G/functions/ncm.usb0"
+	echo 6a:1e:2b:3c:4d:5e > "$G/functions/ncm.usb0/host_addr" 2>/dev/null
+	echo 6a:1e:2b:3c:4d:5f > "$G/functions/ncm.usb0/dev_addr" 2>/dev/null
+	ln -sf "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0" 2>/dev/null
+
+	i=0
+	while [ "$i" -lt 60 ]; do
+		UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
+		[ -n "$UDC" ] && break
+		/bin/busybox sleep 1
+		i=$((i + 1))
+	done
+	[ -n "$UDC" ] && echo "$UDC" > "$G/UDC"
+	/bin/busybox sleep 2
+	echo "$(cat /proc/uptime 2>/dev/null) gadget udc=$UDC" >> "$LOG"
+
+	NET=""
+	for n in usb0 usb1 usb2 usb3; do
+		[ -e "/sys/class/net/$n" ] || continue
+		NET="$n"
+		ip link set "$n" up 2>/dev/null
+		ip addr add 10.0.0.2/24 dev "$n" 2>/dev/null
+		# The USB debug link must not beat mobile data (metric 700).
+		ip route add default via 10.0.0.1 metric 1000 2>/dev/null
+		break
+	done
+	echo "nameserver 1.1.1.1" > /etc/resolv.conf
+	echo "$(cat /proc/uptime 2>/dev/null) net net=$NET" >> "$LOG"
+
+	if [ -x /bin/busybox-extras ]; then
+		( /bin/busybox-extras telnetd -l /bin/sh -p 23 ) \
+			</dev/null >/dev/null 2>&1 &
+		echo "$(cat /proc/uptime 2>/dev/null) telnetd" >> "$LOG"
+	fi
+
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping USB gadget"
+	G=/sys/kernel/config/usb_gadget/g1
+	if [ -e "$G/UDC" ]; then
+		echo "" > "$G/UDC" 2>/dev/null
+	fi
+	eend 0
+}

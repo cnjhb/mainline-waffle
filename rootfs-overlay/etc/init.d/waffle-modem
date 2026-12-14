@@ -1,0 +1,127 @@
+#!/sbin/openrc-run
+description="Waffle modem orchestration (SIM primary, ModemManager, mobile data)"
+
+depend() {
+	need localmount dbus tqftpserv rmtfs networkmanager
+	after udev-settle waffle-early
+}
+
+modem_worker() {
+	LOG=/var/log/modem.log
+	: > "$LOG"
+	exec >>"$LOG" 2>&1
+	echo "=== waffle-modem at $(cat /proc/uptime) ==="
+
+	for m in ipa rmnet; do
+		if modprobe "$m"; then
+			echo "modprobe $m ok"
+		else
+			echo "modprobe $m FAILED"
+		fi
+	done
+
+	# tqftpserv and rmtfs (-r -P -s) are started by their OpenRC services.
+	# Wait for MPSS; the remoteproc is named "modem" on this kernel (accept
+	# "mpss" too).
+	i=0
+	st=""
+	while [ "$i" -lt 60 ]; do
+		st=""
+		for d in /sys/class/remoteproc/remoteproc*; do
+			case "$(cat "$d/name" 2>/dev/null)" in
+				modem|mpss) st=$(cat "$d/state" 2>/dev/null);;
+			esac
+		done
+		[ "$st" = "running" ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+	echo "mpss state: $st (waited ${i}s)"
+
+	# sim-primary: physical slot 1 becomes the modem's primary GW session.
+	slot=1
+	Q="qmicli -d qrtr://0"
+	i=0
+	while [ "$i" -lt 40 ]; do
+		qrtr-lookup 2>/dev/null | grep -q "User Identity Module" && break
+		sleep 1
+		i=$((i + 1))
+	done
+	usim_aid() {
+		printf '%s\n' "$st" | awk -v s="Slot [$slot]:" '
+			/^Slot \[/ { in_s = ($0 == s) }
+			in_s && /Application type:.*usim/ { u = 1 }
+			in_s && u && /Application ID:/ { getline; gsub(/[ \t]/, ""); print; exit }'
+	}
+	aid=""
+	i=0
+	while [ "$i" -lt 40 ]; do
+		st=$($Q --uim-get-card-status 2>/dev/null) && aid=$(usim_aid) && [ -n "$aid" ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+	echo "uim aid: $aid (waited ${i}s)"
+	if [ -n "$aid" ]; then
+		for s in $(printf '%s\n' "$st" | sed -n 's/^Slot \[\([0-9]\)\]:$/\1/p'); do
+			[ "$s" = "$slot" ] || $Q --uim-sim-power-off=$s >/dev/null 2>&1
+		done
+		if ! printf '%s\n' "$st" | grep -q "Primary GW:   slot '$slot'"; then
+			printf '%s\n' "$st" | grep -q "Primary GW:   session doesn't exist" || \
+				$Q --uim-change-provisioning-session="session-type=primary-gw-provisioning,activate=no"
+			printf '%s\n' "$st" | grep -q "Secondary GW: slot '$slot'" && \
+				$Q --uim-change-provisioning-session="session-type=secondary-gw-provisioning,activate=no"
+			$Q --uim-change-provisioning-session="session-type=primary-gw-provisioning,activate=yes,slot=$slot,aid=$aid"
+		fi
+	fi
+	$Q --uim-get-card-status 2>&1 | sed -n '1,12p'
+
+	# Standard OpenRC ModemManager service; start it only after sim-primary.
+	if ! pgrep -x ModemManager >/dev/null 2>&1; then
+		/sbin/rc-service modemmanager start >>/var/log/modemmanager-service.log 2>&1 || true
+		sleep 2
+	fi
+
+	# Bring mobile data up automatically.  MM can lose the first bearer
+	# attempt while udev/its workers are (re)starting, so retry until
+	# NetworkManager reports the cbnet connection as active.
+	#
+	# nmcli radio wwan off persists in NetworkManager's state file, so
+	# force WWAN back on and explicitly enable the modem before activating
+	# the bearer.
+	nmcli con show cbnet >/dev/null 2>&1 || \
+		nmcli con add type gsm ifname qrtr0 con-name cbnet apn cbnet >/dev/null 2>&1
+	i=0
+	while [ "$i" -lt 60 ]; do
+		nmcli radio wwan on >/dev/null 2>&1
+		if mmcli -L 2>/dev/null | grep -q Modem; then
+			mmcli -m 0 --enable >/dev/null 2>&1
+			nmcli -t -f NAME con show --active 2>/dev/null | grep -qx cbnet && break
+			nmcli con up cbnet >/dev/null 2>&1
+			sleep 3
+			nmcli -t -f NAME con show --active 2>/dev/null | grep -qx cbnet && break
+		fi
+		sleep 5
+		i=$((i + 1))
+	done
+
+	echo "=== interfaces ==="
+	ip -br link 2>/dev/null || ip link
+	echo "=== qrtr services ==="
+	qrtr-lookup 2>&1 | head -10
+}
+
+start() {
+	ebegin "Starting modem orchestration"
+	( modem_worker ) </dev/null >/dev/null 2>&1 &
+	echo $! > /run/waffle-modem.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping modem orchestration worker"
+	if [ -f /run/waffle-modem.pid ]; then
+		kill "$(cat /run/waffle-modem.pid)" 2>/dev/null
+		rm -f /run/waffle-modem.pid
+	fi
+	eend 0
+}

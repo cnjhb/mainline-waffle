@@ -1,0 +1,2 @@
+# Never let a dead/hung udevd block boot for the full 120 s default.
+udev_settle_timeout=3

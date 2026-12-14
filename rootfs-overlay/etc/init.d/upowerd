@@ -1,0 +1,9 @@
+#!/sbin/openrc-run
+description="UPower power management daemon"
+
+supervisor=supervise-daemon
+command="/usr/libexec/upowerd"
+
+depend() {
+	need dbus polkit
+}

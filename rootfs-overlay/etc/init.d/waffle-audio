@@ -1,0 +1,93 @@
+#!/sbin/openrc-run
+description="Waffle audio card bring-up (q6apm/wcd939x/TFA9874)"
+
+depend() {
+	need localmount
+	after udev-settle waffle-early waffle-bt
+}
+
+audio_worker() {
+	LOG=/var/log/audio.log
+	: > "$LOG"
+	exec >>"$LOG" 2>&1
+	echo "=== waffle-audio at $(cat /proc/uptime) ==="
+
+	mkdir -p /sys/kernel/debug
+	mount -t debugfs none /sys/kernel/debug 2>/dev/null
+
+	echo "waiting for SPF ready at $(cat /proc/uptime)"
+	ready=0
+	i=0
+	while [ "$i" -lt 40 ]; do
+		if [ -r /sys/kernel/debug/q6apm_spf_ready ]; then
+			r=$(cat /sys/kernel/debug/q6apm_spf_ready 2>/dev/null)
+			if [ "$r" = "1" ]; then
+				ready=1
+				echo "SPF ready at $(cat /proc/uptime) (poll $i)"
+				break
+			fi
+		else
+			# Fallback for a kernel without the probe: the old
+			# known-good window was ~125 s.
+			up=$(cut -d. -f1 /proc/uptime)
+			if [ "$up" -ge 125 ]; then
+				ready=1
+				echo "no SPF probe, fallback at ${up}s"
+				break
+			fi
+		fi
+		sleep 2
+		i=$((i + 1))
+	done
+	[ "$ready" = 1 ] || echo "SPF not ready after $i polls, loading anyway"
+
+	echo "loading audio at $(cat /proc/uptime)"
+	modprobe snd-soc-tfa9874 2>&1
+	# SoundWire masters must exist before the WCD9395 slaves enumerate.
+	modprobe soundwire-qcom 2>&1
+	modprobe snd-soc-wcd939x-sdw 2>&1
+	# Platform codec driver for the machine driver DAI/component.
+	modprobe snd-soc-wcd939x 2>&1
+
+	j=0
+	while [ "$j" -lt 20 ]; do
+		modprobe snd-soc-sc8280xp 2>&1
+		grep -q "SM8650" /proc/asound/cards 2>/dev/null && break
+		sleep 2
+		j=$((j + 1))
+	done
+	echo "card: $(head -2 /proc/asound/cards 2>/dev/null | tr '\n' ' ')"
+
+	# Default output: both TFA9874 amps (stereo speaker pair).  Use
+	# /usr/local/sbin/audio-route.sh earpiece for the top/earpiece amp only.
+	amixer -c 0 cset "name=SECONDARY_MI2S_RX Audio Mixer MultiMedia2" on 2>&1
+	amixer -c 0 cset "name=Bottom Speaker Amp Enable" on 2>&1
+	amixer -c 0 sset "stream1.vol_ctrl1 MultiMedia2 Playback Volu" 50% 2>&1
+
+	# PipeWire starts early (for Bluetooth), before the ALSA card exists;
+	# restart it now that the card is up so the direct hw:0,1 sink appears.
+	if [ -x /usr/local/bin/start-audio.sh ]; then
+		su -s /bin/sh user -c 'XDG_RUNTIME_DIR=/run/user/1000 pkill -x wireplumber; XDG_RUNTIME_DIR=/run/user/1000 pkill -x pipewire; XDG_RUNTIME_DIR=/run/user/1000 pkill -x pipewire-pulse' 2>/dev/null
+		sleep 1
+		su -s /bin/sh user -c /usr/local/bin/start-audio.sh 2>/dev/null
+		sleep 2
+		su -s /bin/sh user -c 'XDG_RUNTIME_DIR=/run/user/1000 pactl set-sink-volume alsa_speaker 60%' 2>/dev/null
+	fi
+	echo "=== waffle-audio done at $(cat /proc/uptime) ==="
+}
+
+start() {
+	ebegin "Starting audio card bring-up"
+	( audio_worker ) </dev/null >/dev/null 2>&1 &
+	echo $! > /run/waffle-audio.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping audio card bring-up worker"
+	if [ -f /run/waffle-audio.pid ]; then
+		kill "$(cat /run/waffle-audio.pid)" 2>/dev/null
+		rm -f /run/waffle-audio.pid
+	fi
+	eend 0
+}

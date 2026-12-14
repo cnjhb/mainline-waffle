@@ -1,0 +1,66 @@
+#!/sbin/openrc-run
+description="Waffle Bluetooth (WCN7850) and PipeWire/WirePlumber user session"
+
+depend() {
+	need localmount
+	after udev-settle dbus seatd
+	before waffle-audio
+}
+
+bt_worker() {
+	LOG=/var/log/bt-audio.log
+	: > "$LOG"
+	exec >>"$LOG" 2>&1
+	echo "=== waffle-bt at $(cat /proc/uptime) ==="
+
+	modprobe qcom_geni_serial 2>/dev/null
+	modprobe hci_uart 2>/dev/null
+	i=0
+	while [ "$i" -lt 20 ] && [ ! -e /sys/class/bluetooth/hci0 ]; do
+		/bin/busybox sleep 1
+		i=$((i + 1))
+	done
+	/bin/busybox sleep 2
+
+	# No local-bd-address in the DTB yet: give the controller a stable
+	# public address.  mgmt registration races with hci_register_dev, so
+	# verify and retry; bluetoothd is restarted if it missed the adapter.
+	i=0
+	while [ "$i" -lt 4 ]; do
+		btmgmt public-addr 02:11:22:33:44:55 >/dev/null 2>&1
+		/bin/busybox sleep 1
+		ps | grep -q "[b]luetoothd" || \
+			(nohup /usr/lib/bluetooth/bluetoothd -n \
+				>/var/log/bluetoothd.log 2>&1 &)
+		/bin/busybox sleep 2
+		bluetoothctl show 2>/dev/null | grep -q Controller && break
+		pkill -x bluetoothd 2>/dev/null
+		/bin/busybox sleep 1
+		i=$((i + 1))
+	done
+	echo "bt done at $(cat /proc/uptime)"
+
+	# PipeWire/WirePlumber/PulseAudio compatibility layer as user.
+	mkdir -p /run/user/1000
+	chown 1000:1000 /run/user/1000 2>/dev/null
+	chmod 700 /run/user/1000
+	su -s /bin/sh user -c /usr/local/bin/start-audio.sh
+	/bin/busybox sleep 2
+	echo "audio user session done at $(cat /proc/uptime)"
+}
+
+start() {
+	ebegin "Starting Bluetooth/audio bring-up"
+	( bt_worker ) </dev/null >/dev/null 2>&1 &
+	echo $! > /run/waffle-bt.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping Bluetooth/audio bring-up worker"
+	if [ -f /run/waffle-bt.pid ]; then
+		kill "$(cat /run/waffle-bt.pid)" 2>/dev/null
+		rm -f /run/waffle-bt.pid
+	fi
+	eend 0
+}

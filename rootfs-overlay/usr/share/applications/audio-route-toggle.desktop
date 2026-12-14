@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Earpiece / Speaker
+Comment=Switch the OnePlus 12 audio output between the earpiece and the stereo speakers
+Exec=/usr/local/sbin/audio-route.sh toggle
+Icon=audio-headphones
+Terminal=false
+Categories=AudioVideo;Audio;
