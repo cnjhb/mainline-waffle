@@ -113,7 +113,7 @@ trigger worked on earlier attempts, so the failure is intermittent.  Use the
 normal `reboot` / `poweroff` commands; keep the debugfs trigger for
 diagnostics only.
 
-The ESP log (`\log.txt`, see `docs/uefi-log.md`) shows that this assert was
+The ESP log (`\log.txt`, see `../uefi-waffle/docs/uefi-log.md`) shows that this assert was
 a data abort in the third-party fdt-merge bootloader, not in Mu itself: BDS
 retried the boot option four times, and the bootloader's config-table scan
 called `fdt_check_header()` on a stale/garbage `VendorTable` pointer.

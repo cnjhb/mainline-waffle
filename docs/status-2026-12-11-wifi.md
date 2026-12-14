@@ -174,7 +174,7 @@ $ ping -c2 -I qmapmux0.0 223.5.5.5
 `mmcli -m 0` shows `state: connected`, `packet service state: attached`,
 `primary sim path: .../SIM/1`, signal 96-100%.
 
-Evidence files: `docs/ath12k-ok.txt`, `docs/nm-ok.txt`, `docs/mm-ok.txt`.
+Evidence file: `docs/ath12k-ok-2026-12-11.txt` (ath12k + nmcli + mmcli output).
 
 ## Known issues
 

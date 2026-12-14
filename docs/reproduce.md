@@ -25,7 +25,7 @@ this file is the "what to copy / build / flash" checklist.
 | `../uefi-waffle/tools/patch-fdtmerge.py` | harden the fdt-merge bootloader against bad config-table pointers |
 | `../uefi-waffle/patches/uefi-basecore.diff` | Mu_Basecore local fixes needed for a clean Mu build |
 | `../uefi-waffle/patches/uefi-log-buffer.diff` | mirror framebuffer debug output into the `\log.txt` buffer |
-| `docs/uefi-log.md` | UEFI log setup and crash analysis |
+| `../uefi-waffle/docs/uefi-log.md` | UEFI log setup and crash analysis (in UEFI repo) |
 | `artifacts/dl/out/boot.img` | stock Android boot (local artifact), flashed to `boot_a` for Android |
 | `scripts/make-esp.sh` | rebuild the ESP image |
 | `scripts/build-env.sh` | clang/ccache environment |
@@ -259,7 +259,7 @@ the seatd service uses its default `-g seat`.
 - `boot_a` holds `Mu-waffle-0.img` (Mu UEFI, 2.1 MB).  The image is built
   DEBUG with `LogToFileDxe`: the UEFI debug output is persisted to
   `\log.txt` on the ESP.  Fetch it with
-  `../uefi-waffle/scripts/read-uefi-log.sh` and see `docs/uefi-log.md`.
+  `../uefi-waffle/scripts/read-uefi-log.sh` and see `../uefi-waffle/docs/uefi-log.md`.
 - UEFI boots the ESP (`recovery_a`, FAT32) via systemd-boot; the ESP carries
   `Image` + `waffle.dtb` and the loader entry above.
 - The ESP is flashed to `recovery_a` if it is ever lost:

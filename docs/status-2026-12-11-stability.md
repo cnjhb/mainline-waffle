@@ -131,9 +131,8 @@ qrtr-trace.sh on  [/var/log/qrtr.trace]
 qrtr-trace.sh off
 ```
 
-The captured traces from the WiFi debugging remain in
-`docs/qrtr-trace-err90-2026-12-11.txt` and
-`docs/qrtr-trace-wifi-ok-2026-12-11.txt`.
+The raw trace dumps from the WiFi debugging were removed from git during
+the 2026-12-15 docs cleanup (kept locally under `artifacts/logs/legacy-docs/`).
 
 ## Known transient
 
