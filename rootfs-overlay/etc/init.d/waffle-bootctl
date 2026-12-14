@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-description="Mark Android A/B slot a as successfully booted (qbootctl -m a)"
+description="Mark the current Android A/B slot as successfully booted"
 
 depend() {
 	need localmount
@@ -8,7 +8,7 @@ depend() {
 }
 
 start() {
-	ebegin "Marking slot a boot successful"
+	ebegin "Marking current boot slot successful"
 
 	if [ ! -x /usr/bin/qbootctl ]; then
 		ewarn "/usr/bin/qbootctl not installed (apk add qbootctl)"
@@ -16,19 +16,25 @@ start() {
 		return 0
 	fi
 
-	# qbootctl looks up boot_a/boot_b through udev's by-partlabel links.
-	# udev-settle normally creates them; keep a fallback for boot_a.
-	if [ ! -e /dev/disk/by-partlabel/boot_a ]; then
+	# qbootctl looks up boot_<slot> through udev's by-partlabel links and
+	# needs both slots to detect A/B.  udev-settle normally creates them;
+	# keep fallbacks for boot_a and boot_b.
+	for part in boot_a boot_b; do
+		[ -e "/dev/disk/by-partlabel/$part" ] && continue
 		mkdir -p /dev/disk/by-partlabel
 		for d in /sys/class/block/sd*; do
-			grep -q '^PARTNAME=boot_a$' "$d/uevent" 2>/dev/null || continue
-			ln -sf "../../${d##*/}" /dev/disk/by-partlabel/boot_a
+			grep -q "^PARTNAME=$part$" "$d/uevent" 2>/dev/null || continue
+			ln -sf "../../${d##*/}" "/dev/disk/by-partlabel/$part"
 			break
 		done
-	fi
+	done
 
-	/usr/bin/qbootctl -m a > /var/log/qbootctl.log 2>&1
+	# No SLOT argument: qbootctl uses the current slot from
+	# androidboot.slot_suffix in /proc/cmdline, and when that is absent
+	# (this kernel's cmdline) falls back to the active slot recorded in
+	# the Qualcomm GPT partition attributes.
+	/usr/bin/qbootctl -m > /var/log/qbootctl.log 2>&1
 	rc=$?
-	[ "$rc" -eq 0 ] || ewarn "qbootctl -m a failed (see /var/log/qbootctl.log)"
+	[ "$rc" -eq 0 ] || ewarn "qbootctl -m failed (see /var/log/qbootctl.log)"
 	eend "$rc"
 }

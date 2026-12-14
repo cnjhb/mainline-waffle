@@ -218,10 +218,13 @@ for both the base OpenRC services and the Waffle-specific services:
 
 Service responsibilities:
 
-1. `waffle-bootctl` (boot): runs `qbootctl -m a` after udev-settle (with a
-   `/dev/disk/by-partlabel/boot_a` fallback link) and logs to
-   `/var/log/qbootctl.log`.  This marks slot A successful so ABL does not
-   exhaust its 7 retries and fall back to Android.
+1. `waffle-bootctl` (boot): runs `qbootctl -m` after udev-settle (with
+   fallback links for `/dev/disk/by-partlabel/boot_a` and `boot_b`) and logs
+   to `/var/log/qbootctl.log`.  No slot is hardcoded: qbootctl uses the
+   current slot from `androidboot.slot_suffix` if present, otherwise the
+   active slot from the Qualcomm GPT attributes.  This marks the current
+   slot successful so ABL does not exhaust its 7 retries and fall back to
+   Android.
 2. `waffle-early` (boot): fixes the dbus setuid launch helper, starts the
    ADSP remoteproc (looked up by `name == adsp`), disables PCIe ASPM,
    loads `pci-pwrctrl-pwrseq`/`ipa`/`rmnet`, and cleans stale `/run` state.

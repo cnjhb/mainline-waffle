@@ -81,7 +81,7 @@ scripts/build-abl-images.sh
 - **不要使用 `reboot-fastboot.sh`**：OPPO ABL 在本机忽略 misc 里的
   `bootonce-bootloader`，不会进入 fastboot；进入 fastboot 用
   Android `adb reboot bootloader` 或关机后 **音量下 + 电源**。脚本已默认拒绝执行。
-- `qbootctl -m a` 由 `/etc/init.d/waffle-bootctl` 开机执行（在 udev 就绪后），把 A 槽标记为 successful，避免 ABL 重试 7 次后回落 Android。
+- `/etc/init.d/waffle-bootctl` 开机会执行 `qbootctl -m`（不带硬编码槽名，自动判断当前/活动槽：优先 cmdline `androidboot.slot_suffix`，没有则读 GPT active-slot 属性），把当前槽标记为 successful，避免 ABL 重试 7 次后回落 Android。
 - **不要在 Linux 里热重启进 Mu UEFI**：部分情况下会在 `ArmCpuDxe` 断言；
   进 Linux 建议 `sync; poweroff` 后按电源键冷启动。
 - 不要在已升到 `17.0.0/2026-11` 基线后再刷入旧版 ColorOS 16 包（回滚索引已抬高）。

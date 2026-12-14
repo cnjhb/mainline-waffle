@@ -10,7 +10,7 @@
 | 原脚本/位置 | 新位置 | runlevel | 说明 |
 |---|---|---|---|
 | `waffle.start` 挂载/udev | 标准 OpenRC `devfs` `sysfs` `procfs` `modules` `udev` `udev-trigger` `udev-settle` | sysinit | 不再手动 mount/启动 udevd |
-| `waffle.start` qbootctl | `/etc/init.d/waffle-bootctl` | boot | udev 就绪后执行 `qbootctl -m a`，标记 A 槽 successful，日志 `/var/log/qbootctl.log` |
+| `waffle.start` qbootctl | `/etc/init.d/waffle-bootctl` | boot | udev 就绪后执行 `qbootctl -m`（自动判断当前/活动槽，不硬编码 a），日志 `/var/log/qbootctl.log` |
 | `waffle.start` 早期硬件 | `/etc/init.d/waffle-early` | boot | dbus helper 权限、ADSP、PCIe ASPM、`pci-pwrctrl-pwrseq`、`ipa`/`rmnet`、清理残留 `/run` |
 | `waffle.start` 显示修复 | `/etc/init.d/waffle-panel` | boot | fb0 blank/unblank + 亮度 2000 |
 | `waffle.start` USB gadget | `/etc/init.d/waffle-usb` | boot | ACM+NCM、usb0 10.0.0.2/24、route metric 1000、telnetd |
