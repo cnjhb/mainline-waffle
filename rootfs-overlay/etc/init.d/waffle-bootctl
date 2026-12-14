@@ -1,0 +1,34 @@
+#!/sbin/openrc-run
+description="Mark Android A/B slot a as successfully booted (qbootctl -m a)"
+
+depend() {
+	need localmount
+	after udev-settle udev-trigger bootmisc
+	before waffle-panel waffle-usb
+}
+
+start() {
+	ebegin "Marking slot a boot successful"
+
+	if [ ! -x /usr/bin/qbootctl ]; then
+		ewarn "/usr/bin/qbootctl not installed (apk add qbootctl)"
+		eend 0
+		return 0
+	fi
+
+	# qbootctl looks up boot_a/boot_b through udev's by-partlabel links.
+	# udev-settle normally creates them; keep a fallback for boot_a.
+	if [ ! -e /dev/disk/by-partlabel/boot_a ]; then
+		mkdir -p /dev/disk/by-partlabel
+		for d in /sys/class/block/sd*; do
+			grep -q '^PARTNAME=boot_a$' "$d/uevent" 2>/dev/null || continue
+			ln -sf "../../${d##*/}" /dev/disk/by-partlabel/boot_a
+			break
+		done
+	fi
+
+	/usr/bin/qbootctl -m a > /var/log/qbootctl.log 2>&1
+	rc=$?
+	[ "$rc" -eq 0 ] || ewarn "qbootctl -m a failed (see /var/log/qbootctl.log)"
+	eend "$rc"
+}

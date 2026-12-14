@@ -43,6 +43,7 @@ pipewire-alsa
 pipewire-pulse
 pipewire-spa-bluez
 popt
+qbootctl
 qmi-utils
 qrtr
 readline

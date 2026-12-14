@@ -10,7 +10,8 @@
 | 原脚本/位置 | 新位置 | runlevel | 说明 |
 |---|---|---|---|
 | `waffle.start` 挂载/udev | 标准 OpenRC `devfs` `sysfs` `procfs` `modules` `udev` `udev-trigger` `udev-settle` | sysinit | 不再手动 mount/启动 udevd |
-| `waffle.start` 早期硬件 | `/etc/init.d/waffle-early` | boot | dbus helper 权限、ADSP、PCIe ASPM、`pci-pwrctrl-pwrseq`、`ipa`/`rmnet`、清理残留 `/run`；**不自动跑 qbootctl** |
+| `waffle.start` qbootctl | `/etc/init.d/waffle-bootctl` | boot | udev 就绪后执行 `qbootctl -m a`，标记 A 槽 successful，日志 `/var/log/qbootctl.log` |
+| `waffle.start` 早期硬件 | `/etc/init.d/waffle-early` | boot | dbus helper 权限、ADSP、PCIe ASPM、`pci-pwrctrl-pwrseq`、`ipa`/`rmnet`、清理残留 `/run` |
 | `waffle.start` 显示修复 | `/etc/init.d/waffle-panel` | boot | fb0 blank/unblank + 亮度 2000 |
 | `waffle.start` USB gadget | `/etc/init.d/waffle-usb` | boot | ACM+NCM、usb0 10.0.0.2/24、route metric 1000、telnetd |
 | `waffle.start` udev 看门狗 | `/etc/init.d/waffle-udev-watchdog` | boot | udevd 挂掉时重启并重发 net uevent |
@@ -38,6 +39,6 @@
 ## 安装提醒
 
 重建 rootfs 时按 `docs/reproduce.md` 套整个 `rootfs-overlay/`。另外
-telnetd 需要 `busybox-extras`（旧 rootfs 是手动解包装的，不在
-`docs/packages-2026-12-11.txt` 里）；新 rootfs 建议直接
-`apk add busybox-extras`。
+telnetd 需要 `busybox-extras`，qbootctl 需要 `qbootctl`（旧 rootfs 是手动
+装的，不在 `docs/packages-2026-12-11.txt` 里）；新 rootfs 建议直接
+`apk add busybox-extras qbootctl`。

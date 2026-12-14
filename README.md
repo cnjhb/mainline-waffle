@@ -71,7 +71,7 @@ scripts/build-abl-images.sh
 
 # rootfs 安装（手机进 Android 且 adb root 可用时）
 # 套用 rootfs-overlay 后需确保 user(1000) 属于 video,input,audio,render,seat 组，
-# 并安装 busybox-extras（telnetd）；详见 docs/reproduce.md。
+# 并安装 busybox-extras（telnetd）和 qbootctl；详见 docs/reproduce.md。
 ```
 
 完整复现步骤见 `docs/reproduce.md`；历史状态记录见 `docs/README.md`。
@@ -81,7 +81,7 @@ scripts/build-abl-images.sh
 - **不要使用 `reboot-fastboot.sh`**：OPPO ABL 在本机忽略 misc 里的
   `bootonce-bootloader`，不会进入 fastboot；进入 fastboot 用
   Android `adb reboot bootloader` 或关机后 **音量下 + 电源**。脚本已默认拒绝执行。
-- **不要自动执行 `qbootctl -m a`**：它每次开机都会写 GPT 属性位；需要时再手动执行。
+- `qbootctl -m a` 由 `/etc/init.d/waffle-bootctl` 开机执行（在 udev 就绪后），把 A 槽标记为 successful，避免 ABL 重试 7 次后回落 Android。
 - **不要在 Linux 里热重启进 Mu UEFI**：部分情况下会在 `ArmCpuDxe` 断言；
   进 Linux 建议 `sync; poweroff` 后按电源键冷启动。
 - 不要在已升到 `17.0.0/2026-11` 基线后再刷入旧版 ColorOS 16 包（回滚索引已抬高）。

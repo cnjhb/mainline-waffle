@@ -210,43 +210,46 @@ for both the base OpenRC services and the Waffle-specific services:
 - `sysinit`: `devfs`, `dmesg`, `fsck`, `hwdrivers`, `modules`, `procfs`,
   `root`, `sysctl`, `sysfs`, `udev`, `udev-trigger`, `udev-settle`
 - `boot`: `bootmisc`, `hostname`, `hwclock`, `localmount`, `loopback`,
-  `mtab`, `seedrng`, `swap`, `udev-postmount`, `waffle-early`,
-  `waffle-panel`, `waffle-usb`, `waffle-udev-watchdog`
+  `mtab`, `seedrng`, `swap`, `udev-postmount`, `waffle-bootctl`,
+  `waffle-early`, `waffle-panel`, `waffle-usb`, `waffle-udev-watchdog`
 - `default`: `dbus`, `polkit`, `upowerd`, `wpa_supplicant`,
   `networkmanager`, `tqftpserv`, `rmtfs`, `seatd`, `waffle-bt`,
   `waffle-audio`, `waffle-modem`, `waffle-phosh`
 
 Service responsibilities:
 
-1. `waffle-early` (boot): fixes the dbus setuid launch helper, starts the
+1. `waffle-bootctl` (boot): runs `qbootctl -m a` after udev-settle (with a
+   `/dev/disk/by-partlabel/boot_a` fallback link) and logs to
+   `/var/log/qbootctl.log`.  This marks slot A successful so ABL does not
+   exhaust its 7 retries and fall back to Android.
+2. `waffle-early` (boot): fixes the dbus setuid launch helper, starts the
    ADSP remoteproc (looked up by `name == adsp`), disables PCIe ASPM,
    loads `pci-pwrctrl-pwrseq`/`ipa`/`rmnet`, and cleans stale `/run` state.
-   It deliberately does **not** run `qbootctl -m a` automatically.
-2. `udev` + `udev-trigger` + `udev-settle` (sysinit): standard eudev
+3. `udev` + `udev-trigger` + `udev-settle` (sysinit): standard eudev
    services.  `waffle-udev-watchdog` restarts udevd if it dies and
    re-emits net events (`udevadm trigger --subsystem-match=net`).
-3. `waffle-panel` (boot): waits for `fb0`, does the blank/unblank cycle and
+4. `waffle-panel` (boot): waits for `fb0`, does the blank/unblank cycle and
    sets backlight to ~60 % (2000).
-4. `waffle-usb` (boot): configfs ACM + NCM gadget, `usb0` 10.0.0.2/24 with
+5. `waffle-usb` (boot): configfs ACM + NCM gadget, `usb0` 10.0.0.2/24 with
    default route metric 1000, telnetd on :23; NetworkManager leaves `usb0`
    unmanaged (`99-usb0-unmanaged.conf`).
-5. `dbus`, `polkit`, `upowerd`, `wpa_supplicant` (`-u`, D-Bus mode),
+6. `dbus`, `polkit`, `upowerd`, `wpa_supplicant` (`-u`, D-Bus mode),
    `networkmanager`: standard OpenRC services.
-6. `tqftpserv`, `rmtfs` (read-only EFS, starts MPSS), then `waffle-modem`:
+7. `tqftpserv`, `rmtfs` (read-only EFS, starts MPSS), then `waffle-modem`:
    waits for the modem remoteproc (`name` is **`modem`** on this kernel;
    `mpss` is also accepted), does **sim-primary** (slot 1 USIM AID, power
    off other slots, activate `primary-gw-provisioning`) before starting
    the standard `modemmanager` service with `rc-service modemmanager start`,
    then retries `nmcli con up cbnet` until NM reports it active.
-7. `seatd`, then `waffle-phosh`: sets `/dev/shm`, DRM/input permissions,
+8. `seatd`, then `waffle-phosh`: sets `/dev/shm`, DRM/input permissions,
    creates `/run/user/1000`, starts `dbus`/`seatd` and `phosh-session` as
    `user`.
-8. `waffle-bt`: loads `qcom_geni_serial`/`hci_uart`, waits for `hci0`,
+9. `waffle-bt`: loads `qcom_geni_serial`/`hci_uart`, waits for `hci0`,
    sets the stable public BD address with `btmgmt public-addr`, starts
    `bluetoothd` (retrying/restarting if the mgmt registration raced), then
    starts the user PipeWire/WirePlumber/pipewire-pulse session via
    `/usr/local/bin/start-audio.sh`.
-9. `waffle-audio`: polls `/sys/kernel/debug/q6apm_spf_ready`, loads the
+10. `waffle-audio`: polls `/sys/kernel/debug/q6apm_spf_ready`, loads the
    audio machine/codec modules including `snd-soc-tfa9874`, enables the
    speaker route, restarts PipeWire once the ALSA card exists, and sets the
    `alsa_speaker` volume to 60 %.
