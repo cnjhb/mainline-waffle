@@ -1,0 +1,3 @@
+# The EFI RTC (rtc0) is unusable here; the PMIC RTC is rtc1 (pm8xxx).
+clock="UTC"
+clock_args="-f /dev/rtc1"
