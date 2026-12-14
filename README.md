@@ -5,10 +5,10 @@ Android 双系统启动能力。
 
 > 当前状态（2026-12-15）：设备已被售后刷回并重刷 LineageOS 17 基线
 > （`PJD110_17.0.0.100`，boot header `17.0.0/2026-11`）。新 GPT 布局已建好：
-> `userdata`（LineageOS，916.4 GiB）/ `archroot`（`/dev/sda15`，16 GiB f2fs，
-> LABEL=archroot）/ `esp`（`/dev/sda16`，100 MiB vfat，已写入 ESP 镜像）。
+> `userdata`（LineageOS，916.4 GiB）/ `linuxroot`（`/dev/sda15`，16 GiB f2fs，
+> LABEL=linuxroot）/ `esp`（`/dev/sda16`，100 MiB vfat，已写入 ESP 镜像）。
 > Alpine rootfs 已改为标准 **OpenRC** 服务（`rootfs-overlay/`），但尚未写入
-> `archroot`；下一步是重建 rootfs 并写入 `sda15`，然后恢复通话/音频调试。
+> `linuxroot`；下一步是重建 rootfs 并写入 `sda15`，然后恢复通话/音频调试。
 
 ## 仓库结构
 

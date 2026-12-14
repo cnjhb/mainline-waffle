@@ -204,7 +204,7 @@ https://github.com/advokat11/oneplus12-arch-mainline
   - 模式 clock = 1562 * 3200 * 120 / 1000 = 599808 kHz
   - compatible = "oneplus,waffle-aa545-p3-panel"
 - 他们的 DT 带 `simple-framebuffer`（0xd5100000，bootloader FB）和 `ramoops`
-- `build/init`：挂 LABEL=archroot + switch_root，失败回退 USB telnet shell
+- `build/init`：挂 LABEL=linuxroot + switch_root，失败回退 USB telnet shell
 - 重要提醒：**MDSS 在面板驱动加载前保持关闭**，先用 bootloader framebuffer
 
 ## 我们的落地方式

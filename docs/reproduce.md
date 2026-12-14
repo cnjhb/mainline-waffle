@@ -185,7 +185,7 @@ It is generated from `topology/SM8650-WAFFLE-SD1.m4`; see
 ## Root filesystem
 
 Alpine (v3.25, USTC mirror) on the 16 GiB f2fs **`/dev/sda15`** (label
-`archroot`), mounted as `/` with 14+ GiB free.  `/usr` is a normal directory
+`linuxroot`), mounted as `/` with 14+ GiB free.  `/usr` is a normal directory
 on that filesystem (it used to be a separate bind mount from `sda15`).
 `/lib/modules` is a symlink to `/usr/lib/modules/<uname -r>`.
 
