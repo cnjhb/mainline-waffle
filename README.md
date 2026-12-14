@@ -79,9 +79,9 @@ scripts/build-abl-images.sh
 ## 安全约定（重要）
 
 - **不要使用 `reboot-fastboot.sh`**：OPPO ABL 在本机忽略 misc 里的
-  `bootonce-bootloader`，且该路径与 2026-12-12 变砖有关；进入 fastboot 用
+  `bootonce-bootloader`，不会进入 fastboot；进入 fastboot 用
   Android `adb reboot bootloader` 或关机后 **音量下 + 电源**。脚本已默认拒绝执行。
-- **不要自动执行 `qbootctl -m a`**（每次开机写 GPT 属性位，断电时曾损坏槽位状态）。
+- **不要自动执行 `qbootctl -m a`**：它每次开机都会写 GPT 属性位；需要时再手动执行。
 - **不要在 Linux 里热重启进 Mu UEFI**：部分情况下会在 `ArmCpuDxe` 断言；
   进 Linux 建议 `sync; poweroff` 后按电源键冷启动。
 - 不要在已升到 `17.0.0/2026-11` 基线后再刷入旧版 ColorOS 16 包（回滚索引已抬高）。

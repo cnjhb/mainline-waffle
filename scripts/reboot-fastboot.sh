@@ -13,14 +13,12 @@
 # A 4 KiB backup is written to /tmp/misc.header.<epoch> before the change.
 set -e
 
-# 2026-12-12 brick follow-up: OPPO ABL ignores misc bootonce-bootloader on
-# this device (it uses GPT attribute bits for slot state), so this path does
-# not enter fastboot and was involved in the brick.  Refuse unless explicitly
-# forced for historical debugging.
+# NOTE: OPPO ABL ignores the misc bootonce-bootloader command on this device
+# (it uses GPT attribute bits for slot state), so this path does not enter
+# fastboot.  Refuse unless explicitly forced for historical debugging.
 if [ "${WAFFLE_ALLOW_UNSAFE_REBOOT_FASTBOOT:-0}" != "1" ]; then
     echo "REFUSING: do not use reboot-fastboot.sh on waffle." >&2
     echo "Enter fastboot from Android ('adb reboot bootloader') or Volume Down + Power." >&2
-    echo "See docs/brick-analysis-2026-12-12.md and docs/status-2026-12-14-storage.md." >&2
     exit 1
 fi
 

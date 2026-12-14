@@ -289,9 +289,8 @@ adb shell 'sync; reboot -p'      # power off, then press power
 
 Entering fastboot: use Android `adb reboot bootloader` or, from power off,
 hold **Volume Down + Power**.  **Do not use `reboot-fastboot.sh` from Linux:**
-OPPO's ABL ignores the misc `bootonce-bootloader` command on this device and
-the 2026-12-12 brick started from that path (see
-`docs/brick-analysis-2026-12-12.md` and `docs/status-2026-12-14-storage.md`).
+OPPO's ABL ignores the misc `bootonce-bootloader` command on this device, so it
+does not enter fastboot.
 
 ## Verification
 
