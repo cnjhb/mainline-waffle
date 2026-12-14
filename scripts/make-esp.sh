@@ -12,6 +12,7 @@ SRC_DIR=${SRC_DIR:-"$ROOT/esp-waffle"}
 KERNEL="${1:?usage: make-esp.sh <kernel-Image> <out.img> [kernel-options]}"
 OUT="${2:?usage: make-esp.sh <kernel-Image> <out.img> [kernel-options]}"
 OPTS="${3:-earlycon=efifb console=tty0 root=/dev/sda15 rootfstype=f2fs rootwait rw init=/sbin/init ignore_loglevel loglevel=8 panic=0}"
+SIZE="${ESP_SIZE:-100M}"
 
 MNT="${ESP_MNT:-/tmp/opencode/esp-mnt}"
 run_sudo() {
@@ -23,7 +24,7 @@ run_sudo() {
 }
 
 rm -f "$OUT"
-truncate -s 100M "$OUT"
+truncate -s "$SIZE" "$OUT"
 mkfs.vfat -F 32 -n ESP "$OUT" >/dev/null 2>&1
 
 mkdir -p "$MNT"
